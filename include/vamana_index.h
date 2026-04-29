@@ -12,6 +12,12 @@ struct SearchResult {
     double latency_us;          // search latency in microseconds
 };
 
+enum class SearchMode {
+    Baseline,
+    OAP,
+    Final
+};
+
 // Vamana graph-based approximate nearest neighbor index.
 //
 // Key concepts:
@@ -36,14 +42,21 @@ class VamanaIndex {
     //   alpha: RNG pruning parameter (typically 1.0 - 1.5)
     //   gamma: max-degree multiplier for triggering neighbor pruning (e.g. 1.5)
     void build(const std::string& data_path, uint32_t R, uint32_t L,
-               float alpha, float gamma);
+               float alpha, float gamma,
+               const std::string& replay_queries_path = "",
+               float utility_epsilon = 0.0f);
 
     // ---- Search ----
     // Search for K nearest neighbors of a query vector.
     //   query: pointer to query vector (must have dim_ floats)
     //   K:     number of nearest neighbors to return
     //   L:     search list size (L >= K)
-    SearchResult search(const float* query, uint32_t K, uint32_t L) const;
+    SearchResult search(const float* query, uint32_t K, uint32_t L,
+                        SearchMode mode = SearchMode::Final,
+                        float beta = 0.3f, float geo_gamma = 0.2f,
+                        float phase1_delta_threshold = 1e-3f,
+                        uint32_t phase1_stall_k = 6,
+                        uint32_t utility_top_k = 8) const;
 
     // ---- Persistence ----
     // Save index (graph + metadata) to a binary file.
@@ -64,12 +77,19 @@ class VamanaIndex {
     // Greedy search starting from start_node_.
     // Returns (sorted candidate list, number of distance computations).
     std::pair<std::vector<Candidate>, uint32_t>
-    greedy_search(const float* query, uint32_t L) const;
+    greedy_search(const float* query, uint32_t L, SearchMode mode,
+                  float beta, float geo_gamma,
+                  float phase1_delta_threshold, uint32_t phase1_stall_k,
+                  uint32_t utility_top_k) const;
 
     // Alpha-RNG pruning: selects a diverse subset of candidates as neighbors.
     // Modifies graph_[node] in place. Candidates should NOT include node itself.
     void robust_prune(uint32_t node, std::vector<Candidate>& candidates,
                       float alpha, uint32_t R);
+    void compute_adaptive_degree_limits(uint32_t base_R);
+    void recompute_node_average_edge_lengths();
+    void compute_edge_utilities(const std::string& replay_queries_path,
+                                float epsilon);
 
     // ---- Data ----
     float*   data_    = nullptr;  // contiguous row-major [npts x dim], aligned
@@ -79,6 +99,9 @@ class VamanaIndex {
 
     // ---- Graph ----
     std::vector<std::vector<uint32_t>> graph_;  // adjacency lists
+    std::vector<std::vector<float>> edge_utility_; // aligned with graph_ IDs
+    std::vector<uint32_t> node_degree_limits_;     // adaptive per-node R_u
+    std::vector<float> node_avg_edge_len_;         // avg geometric edge length
     uint32_t start_node_ = 0;
 
     // ---- Concurrency ----

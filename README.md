@@ -19,7 +19,11 @@ For each point (in a random order, parallelized with OpenMP):
 Per-node mutexes ensure correctness during parallel construction.
 
 ### Search Phase
-Greedy beam search starting from a fixed start node, maintaining a candidate set bounded at size `L`. Returns the top-`K` closest points found.
+Greedy beam search starting from a fixed start node, maintaining a candidate set bounded at size `L`. This repo now includes:
+
+- **Baseline mode**: pure distance-based traversal
+- **OAP mode**: utility-aware neighbor *ordering* (expands high-utility edges first) while keeping pure distance ranking
+- **Final mode**: two-phase traversal with **dynamic** switch; utility ordering is only used in phase-1, phase-2 is pure Euclidean
 
 ### Parameters
 | Parameter | Typical Range | Description |
@@ -116,7 +120,9 @@ Standard ANN benchmark datasets (SIFT, GIST, GloVe, etc.) are available in this 
 ./build_index \
   --data /path/to/base.fbin \
   --output /path/to/index.bin \
-  --R 32 --L 75 --alpha 1.2 --gamma 1.5
+  --R 32 --L 75 --alpha 1.2 --gamma 1.5 \
+  --replay_queries /path/to/query.fbin \
+  --utility_epsilon 0.01
 ```
 
 ### Search and Evaluate
@@ -128,19 +134,21 @@ Standard ANN benchmark datasets (SIFT, GIST, GloVe, etc.) are available in this 
   --queries /path/to/query.fbin \
   --gt /path/to/gt.ibin \
   --K 10 \
-  --L 10,20,30,50,75,100,150,200
+  --L 10,20,30,50,75,100 \
+  --beta 0.3 \
+  --geo_gamma 0.2 \
+  --phase1_delta_threshold 1e-3 \
+  --phase1_stall_k 6
 ```
 
 Output:
 ```
-=== Search Results (K=10) ===
-       L     Recall@10   Avg Dist Cmps  Avg Latency (us)  P99 Latency (us)
---------------------------------------------------------------------------
-      10         0.5432           320.5             125.3             412.7
-      20         0.7891           580.2             198.4             623.1
-      50         0.9234          1205.8             385.6            1102.3
-     100         0.9812          2280.4             702.1            2015.8
-     200         0.9965          4350.2            1305.7            3812.4
+=== Search Results (K=10, beta=0.3, geo_gamma=0.2, phase1_delta_threshold=1e-3, phase1_stall_k=6) ===
+        Mode       L     Recall@10   Avg Dist Cmps  Avg Latency (us)  P99 Latency (us)
+--------------------------------------------------------------------------------------
+    baseline      10         0.54            320.5             125.3             412.7
+     oap_old      10         0.54            285.2             112.1             366.8
+       final      10         0.54            266.8             102.9             330.5
 ```
 
 ---
@@ -174,4 +182,3 @@ Output:
 ## References
 
 - Subramanya et al., *DiskANN: Fast Accurate Billion-point Nearest Neighbor Search on a Single Node*, NeurIPS 2019
-
