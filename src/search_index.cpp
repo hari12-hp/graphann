@@ -19,6 +19,13 @@ static void print_usage(const char* prog) {
               << " --gt <ground_truth_ibin_path>"
               << " --K <num_neighbors>"
               << " --L <comma_separated_L_values>"
+              << " [--compute_edge_utilities]"
+              << " [--refine_graph_oap]"
+              << " [--oap_lambda <0.7>]"
+              << " [--oap_beta <0.2>]"
+              << " [--oap_phase1_L <20>]"
+              << " [--oap_skip_prob <0.15>]"
+              << " [--R <graph_max_degree_hint=32>]"
               << std::endl;
 }
 
@@ -52,6 +59,13 @@ static double compute_recall(const std::vector<uint32_t>& result,
 int main(int argc, char** argv) {
     std::string index_path, data_path, query_path, gt_path, L_str;
     uint32_t K = 10;
+    bool compute_edge_utilities = false;
+    bool refine_graph_oap = false;
+    float oap_lambda = 0.7f;
+    float oap_beta = 0.2f;
+    uint32_t oap_phase1_L = 20;
+    float oap_skip_prob = 0.15f;
+    uint32_t R_hint = 32;
 
     for (int i = 1; i < argc; i++) {
         std::string arg = argv[i];
@@ -61,6 +75,13 @@ int main(int argc, char** argv) {
         else if (arg == "--gt" && i + 1 < argc)   gt_path = argv[++i];
         else if (arg == "--K" && i + 1 < argc)    K = std::atoi(argv[++i]);
         else if (arg == "--L" && i + 1 < argc)    L_str = argv[++i];
+        else if (arg == "--compute_edge_utilities") compute_edge_utilities = true;
+        else if (arg == "--refine_graph_oap") refine_graph_oap = true;
+        else if (arg == "--oap_lambda" && i + 1 < argc) oap_lambda = std::atof(argv[++i]);
+        else if (arg == "--oap_beta" && i + 1 < argc) oap_beta = std::atof(argv[++i]);
+        else if (arg == "--oap_phase1_L" && i + 1 < argc) oap_phase1_L = std::atoi(argv[++i]);
+        else if (arg == "--oap_skip_prob" && i + 1 < argc) oap_skip_prob = std::atof(argv[++i]);
+        else if (arg == "--R" && i + 1 < argc) R_hint = std::atoi(argv[++i]);
         else if (arg == "--help" || arg == "-h") {
             print_usage(argv[0]);
             return 0;
@@ -83,6 +104,24 @@ int main(int argc, char** argv) {
     std::cout << "Loading index..." << std::endl;
     VamanaIndex index;
     index.load(index_path, data_path);
+
+    if (compute_edge_utilities || refine_graph_oap) {
+        std::cout << "Running OAP preprocessing..." << std::endl;
+        auto utilities = index.compute_edge_utilities();
+        if (compute_edge_utilities) {
+            std::cout << "  compute_edge_utilities: done." << std::endl;
+        }
+        if (refine_graph_oap) {
+            std::cout << "  refine_graph_oap: lambda=" << oap_lambda
+                      << ", R=" << R_hint << ", K=" << K
+                      << " (safety keeps >= max(R/3, K) edges)" << std::endl;
+            index.refine_graph_oap(utilities, R_hint, K, oap_lambda);
+            index.set_oap_search_params(oap_beta, oap_phase1_L, oap_skip_prob);
+            std::cout << "  oap_search_params: beta=" << oap_beta
+                      << ", phase1_L=" << oap_phase1_L
+                      << ", skip_prob=" << oap_skip_prob << std::endl;
+        }
+    }
 
     // --- Load queries ---
     std::cout << "Loading queries from " << query_path << "..." << std::endl;

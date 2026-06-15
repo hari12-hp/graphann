@@ -1,0 +1,23 @@
+Loading index...
+Index loaded: 400 points, 16 dims, start=342
+Running OAP preprocessing...
+  compute_edge_utilities: done.
+  refine_graph_oap: tau_low=0.005, degree_floor=16
+OAP refine_graph_oap: edges 9923 -> 9754 (98.30% kept)
+OAP edge utility summary: useful=9739, waste=184, useful%=98.15, kept=9754
+Loading queries from ../tmp/oap_eval/query.fbin...
+  Queries: 50 x 16
+Loading ground truth from ../tmp/oap_eval/gt.ibin...
+  Ground truth: 50 x 10
+
+=== Search Results (K=10) ===
+       L     Recall@10   Avg Dist Cmps  Avg Latency (us)  P99 Latency (us)
+--------------------------------------------------------------------------
+      10        0.9880           186.4              14.8              34.1
+      20        1.0000           253.4              27.2              36.5
+      30        1.0000           295.7              41.3              51.3
+      50        1.0000           342.9              73.6             107.1
+      75        1.0000           372.1             122.1             171.8
+     100        1.0000           386.1             191.0             320.1
+
+Done.

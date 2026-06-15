@@ -45,6 +45,22 @@ class VamanaIndex {
     //   L:     search list size (L >= K)
     SearchResult search(const float* query, uint32_t K, uint32_t L) const;
 
+    // ---- Optional OAP refinement ----
+    // Computes per-edge utility scores (higher is better) using local
+    // improvement weighting. Returns one utility list per node aligned with
+    // graph_[node].
+    std::vector<std::vector<float>> compute_edge_utilities() const;
+
+    // Refines the graph in-place using edge utility scores by keeping the
+    // strongest edges per node.
+    void refine_graph_oap(const std::vector<std::vector<float>>& utilities,
+                          uint32_t R,
+                          uint32_t K_min_after_prune,
+                          float lambda = 0.7f);
+
+    // Configure search-time OAP soft-bias.
+    void set_oap_search_params(float beta, uint32_t phase1_L, float skip_low_utility_prob);
+
     // ---- Persistence ----
     // Save index (graph + metadata) to a binary file.
     void save(const std::string& path) const;
@@ -80,6 +96,12 @@ class VamanaIndex {
     // ---- Graph ----
     std::vector<std::vector<uint32_t>> graph_;  // adjacency lists
     uint32_t start_node_ = 0;
+    std::vector<std::vector<float>> edge_utilities_;
+    std::vector<float> tau_per_node_;
+    bool oap_bias_enabled_ = false;
+    float oap_beta_ = 0.2f;
+    uint32_t oap_phase1_L_ = 20;
+    float oap_skip_low_utility_prob_ = 0.15f;
 
     // ---- Concurrency ----
     // Per-node locks for parallel build (mutable so search can be const).

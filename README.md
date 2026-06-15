@@ -75,6 +75,17 @@ This produces two executables: `build_index` and `search_index`.
 
 ---
 
+
+### Local Smoke Test (tiny synthetic dataset)
+
+If you want a quick sanity check without downloading SIFT1M, run:
+
+```bash
+./scripts/smoke_test.sh
+```
+
+This compiles the project, creates a tiny in-repo dataset under `tmp/smoke/`, builds an index, and runs search with recall reporting.
+
 ## Quick Start — SIFT1M end-to-end
 
 A single script downloads the [SIFT1M](http://corpus-texmex.irisa.fr/) dataset, converts it to binary format, builds a Vamana index, and runs search with recall evaluation:
@@ -131,6 +142,12 @@ Standard ANN benchmark datasets (SIFT, GIST, GloVe, etc.) are available in this 
   --L 10,20,30,50,75,100,150,200
 ```
 
+Optional OAP toggles for search-time graph refinement:
+
+```bash
+./search_index ... --compute_edge_utilities --refine_graph_oap --oap_lambda 0.7 --R 32
+```
+
 Output:
 ```
 === Search Results (K=10) ===
@@ -174,4 +191,3 @@ Output:
 ## References
 
 - Subramanya et al., *DiskANN: Fast Accurate Billion-point Nearest Neighbor Search on a Single Node*, NeurIPS 2019
-

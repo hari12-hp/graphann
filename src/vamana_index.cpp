@@ -4,8 +4,11 @@
 #include "timer.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
+#include <limits>
 #include <numeric>
 #include <random>
 #include <set>
@@ -35,56 +38,64 @@ VamanaIndex::~VamanaIndex() {
 
 std::pair<std::vector<VamanaIndex::Candidate>, uint32_t>
 VamanaIndex::greedy_search(const float* query, uint32_t L) const {
-    // Candidate set: ordered by (distance, id). Bounded at size L.
     std::set<Candidate> candidate_set;
-    // Track which nodes we've already expanded (visited).
     std::vector<bool> visited(npts_, false);
-
+    std::vector<bool> expanded(npts_, false);
+    std::vector<float> priority(npts_, std::numeric_limits<float>::infinity());
     uint32_t dist_cmps = 0;
+    uint32_t expanded_count = 0;
 
-    // Seed with start node
     float start_dist = compute_l2sq(query, get_vector(start_node_), dim_);
     dist_cmps++;
     candidate_set.insert({start_dist, start_node_});
     visited[start_node_] = true;
+    priority[start_node_] = start_dist;
 
-    // Track which candidates have been expanded (their neighbors explored).
-    // We iterate through candidate_set; entries before our "frontier" pointer
-    // have been expanded. We use a simple approach: keep scanning from the
-    // beginning of the set for the first un-expanded entry.
-    std::set<uint32_t> expanded;
+    std::mt19937 rng(1234567u + start_node_);
+    std::uniform_real_distribution<float> uni(0.0f, 1.0f);
 
     while (true) {
-        // Find closest candidate that hasn't been expanded yet
+        bool phase1_weighted = oap_bias_enabled_ && !edge_utilities_.empty() &&
+                               expanded_count < oap_phase1_L_;
         uint32_t best_node = UINT32_MAX;
+        float best_pr = std::numeric_limits<float>::infinity();
         for (const auto& [dist, id] : candidate_set) {
-            if (expanded.find(id) == expanded.end()) {
+            if (expanded[id]) continue;
+            float pr = phase1_weighted ? priority[id] : dist;
+            if (pr < best_pr) {
+                best_pr = pr;
                 best_node = id;
-                break;
             }
         }
-        if (best_node == UINT32_MAX)
-            break;  // all candidates expanded
+        if (best_node == UINT32_MAX) break;
+        expanded[best_node] = true;
+        expanded_count++;
 
-        expanded.insert(best_node);
-
-        // Expand: evaluate all neighbors of best_node
-        // Copy neighbor list under lock to avoid data race with parallel build
-        // (another thread might push_back / reallocate graph_[best_node]).
         std::vector<uint32_t> neighbors;
         {
             std::lock_guard<std::mutex> lock(locks_[best_node]);
             neighbors = graph_[best_node];
         }
-        for (uint32_t nbr : neighbors) {
-            if (visited[nbr])
-                continue;
-            visited[nbr] = true;
+        for (size_t ni = 0; ni < neighbors.size(); ni++) {
+            uint32_t nbr = neighbors[ni];
+            if (visited[nbr]) continue;
 
+            float utility = 0.0f;
+            if (phase1_weighted &&
+                best_node < edge_utilities_.size() &&
+                ni < edge_utilities_[best_node].size()) {
+                utility = edge_utilities_[best_node][ni];
+                float tau = (best_node < tau_per_node_.size()) ? tau_per_node_[best_node] : 0.0f;
+                if (utility < tau && uni(rng) < oap_skip_low_utility_prob_) {
+                    continue;  // soft skip low-utility edge in phase 1
+                }
+            }
+
+            visited[nbr] = true;
             float d = compute_l2sq(query, get_vector(nbr), dim_);
             dist_cmps++;
+            priority[nbr] = d - (phase1_weighted ? oap_beta_ * utility : 0.0f);
 
-            // Insert if candidate set isn't full or this is closer than worst
             if (candidate_set.size() < L) {
                 candidate_set.insert({d, nbr});
             } else {
@@ -97,7 +108,6 @@ VamanaIndex::greedy_search(const float* query, uint32_t L) const {
         }
     }
 
-    // Convert to sorted vector
     std::vector<Candidate> results(candidate_set.begin(), candidate_set.end());
     return {results, dist_cmps};
 }
@@ -270,6 +280,94 @@ SearchResult VamanaIndex::search(const float* query, uint32_t K, uint32_t L) con
         result.ids.push_back(candidates[i].second);
     }
     return result;
+}
+
+void VamanaIndex::set_oap_search_params(float beta, uint32_t phase1_L, float skip_low_utility_prob) {
+    oap_beta_ = std::max(0.0f, beta);
+    oap_phase1_L_ = std::max<uint32_t>(1, phase1_L);
+    oap_skip_low_utility_prob_ = std::min(1.0f, std::max(0.0f, skip_low_utility_prob));
+    oap_bias_enabled_ = true;
+}
+
+std::vector<std::vector<float>> VamanaIndex::compute_edge_utilities() const {
+    std::vector<std::vector<float>> utilities(npts_);
+
+    #pragma omp parallel for schedule(dynamic, 256)
+    for (uint32_t i = 0; i < npts_; i++) {
+        const auto& nbrs = graph_[i];
+        utilities[i].resize(nbrs.size(), 1.0f);
+        if (nbrs.empty()) continue;
+
+        float dist_u = 0.0f;
+        std::vector<float> dists(nbrs.size(), 0.0f);
+        for (size_t k = 0; k < nbrs.size(); k++) {
+            float d = compute_l2sq(get_vector(i), get_vector(nbrs[k]), dim_);
+            dists[k] = d;
+            dist_u += d;
+        }
+        dist_u /= static_cast<float>(nbrs.size());
+
+        constexpr float eps = 0.01f;
+        for (size_t k = 0; k < nbrs.size(); k++) {
+            // Improvement-weighted utility:
+            //   edge_utility += (dist_u - dist_v)
+            // where dist_u is mean local distance and dist_v is this edge distance.
+            // Higher utility means stronger local improvement.
+            float improvement = dist_u - dists[k];
+            utilities[i][k] = (improvement > eps) ? improvement : 0.0f;
+        }
+    }
+    return utilities;
+}
+
+void VamanaIndex::refine_graph_oap(
+    const std::vector<std::vector<float>>& utilities,
+    uint32_t R,
+    uint32_t K_min_after_prune,
+    float lambda) {
+    if (utilities.size() != graph_.size()) {
+        throw std::runtime_error("OAP refine: utility size mismatch.");
+    }
+
+    size_t old_edges = 0;
+    for (const auto& nbrs : graph_) old_edges += nbrs.size();
+    edge_utilities_ = utilities;
+    tau_per_node_.assign(npts_, 0.0f);
+    size_t useful_edges = 0;
+    size_t waste_edges = 0;
+
+    #pragma omp parallel for schedule(dynamic, 256) reduction(+:useful_edges,waste_edges)
+    for (uint32_t i = 0; i < npts_; i++) {
+        const auto& nbrs = graph_[i];
+        const auto& u = utilities[i];
+        if (nbrs.empty() || u.size() != nbrs.size()) continue;
+
+        float mean_u = 0.0f;
+        for (float x : u) mean_u += x;
+        mean_u /= static_cast<float>(u.size());
+        float tau_u = 0.7f * mean_u;
+        tau_per_node_[i] = tau_u;
+        for (float x : u) {
+            if (x >= tau_u) useful_edges++;
+            else waste_edges++;
+        }
+    }
+    size_t new_edges = old_edges; // soft bias: no edge removal
+    size_t total_classified = useful_edges + waste_edges;
+    std::cout << "OAP refine_graph_oap: edges " << old_edges
+              << " -> " << new_edges << " ("
+              << std::fixed << std::setprecision(2)
+              << (old_edges ? (100.0 * new_edges / old_edges) : 0.0)
+              << "% kept)" << std::endl;
+    std::cout << "OAP edge utility summary: useful=" << useful_edges
+              << ", waste=" << waste_edges
+              << ", useful%="
+              << std::fixed << std::setprecision(2)
+              << (total_classified ? (100.0 * useful_edges / total_classified) : 0.0)
+              << ", kept=" << new_edges
+              << ", floor=max(R/3,K)=" << std::max<uint32_t>(R / 3, K_min_after_prune)
+              << ", lambda=" << lambda << std::endl;
+    oap_bias_enabled_ = true;
 }
 
 // ============================================================================

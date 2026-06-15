@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480">
+<rect width="100%" height="100%" fill="white"/>
+<text x="400.0" y="28" text-anchor="middle" font-size="18" font-family="sans-serif">Recall vs L</text>
+<line x1="70" y1="50" x2="70" y2="420" stroke="black"/>
+<line x1="70" y1="420" x2="780" y2="420" stroke="black"/>
+<line x1="70.0" y1="420" x2="70.0" y2="425" stroke="#666"/>
+<text x="70.0" y="442" text-anchor="middle" font-size="12" font-family="sans-serif">10</text>
+<line x1="148.9" y1="420" x2="148.9" y2="425" stroke="#666"/>
+<text x="148.9" y="442" text-anchor="middle" font-size="12" font-family="sans-serif">20</text>
+<line x1="227.8" y1="420" x2="227.8" y2="425" stroke="#666"/>
+<text x="227.8" y="442" text-anchor="middle" font-size="12" font-family="sans-serif">30</text>
+<line x1="385.6" y1="420" x2="385.6" y2="425" stroke="#666"/>
+<text x="385.6" y="442" text-anchor="middle" font-size="12" font-family="sans-serif">50</text>
+<line x1="582.8" y1="420" x2="582.8" y2="425" stroke="#666"/>
+<text x="582.8" y="442" text-anchor="middle" font-size="12" font-family="sans-serif">75</text>
+<line x1="780.0" y1="420" x2="780.0" y2="425" stroke="#666"/>
+<text x="780.0" y="442" text-anchor="middle" font-size="12" font-family="sans-serif">100</text>
+<line x1="65" y1="420.0" x2="70" y2="420.0" stroke="#666"/>
+<text x="60" y="424.0" text-anchor="end" font-size="12" font-family="sans-serif">0.972</text>
+<line x1="70" y1="420.0" x2="780" y2="420.0" stroke="#eee"/>
+<line x1="65" y1="346.0" x2="70" y2="346.0" stroke="#666"/>
+<text x="60" y="350.0" text-anchor="end" font-size="12" font-family="sans-serif">0.978</text>
+<line x1="70" y1="346.0" x2="780" y2="346.0" stroke="#eee"/>
+<line x1="65" y1="272.0" x2="70" y2="272.0" stroke="#666"/>
+<text x="60" y="276.0" text-anchor="end" font-size="12" font-family="sans-serif">0.983</text>
+<line x1="70" y1="272.0" x2="780" y2="272.0" stroke="#eee"/>
+<line x1="65" y1="198.0" x2="70" y2="198.0" stroke="#666"/>
+<text x="60" y="202.0" text-anchor="end" font-size="12" font-family="sans-serif">0.989</text>
+<line x1="70" y1="198.0" x2="780" y2="198.0" stroke="#eee"/>
+<line x1="65" y1="124.0" x2="70" y2="124.0" stroke="#666"/>
+<text x="60" y="128.0" text-anchor="end" font-size="12" font-family="sans-serif">0.994</text>
+<line x1="70" y1="124.0" x2="780" y2="124.0" stroke="#eee"/>
+<line x1="65" y1="50.0" x2="70" y2="50.0" stroke="#666"/>
+<text x="60" y="54.0" text-anchor="end" font-size="12" font-family="sans-serif">1.000</text>
+<line x1="70" y1="50.0" x2="780" y2="50.0" stroke="#eee"/>
+<polyline fill="none" stroke="#1f77b4" stroke-width="2.5" points="70.0,182.1 148.9,50.0 227.8,50.0 385.6,50.0 582.8,50.0 780.0,50.0"/>
+<polyline fill="none" stroke="#ff7f0e" stroke-width="2.5" points="70.0,420.0 148.9,76.4 227.8,50.0 385.6,50.0 582.8,50.0 780.0,50.0"/>
+<circle cx="70.0" cy="182.1" r="3" fill="#1f77b4"/>
+<circle cx="148.9" cy="50.0" r="3" fill="#1f77b4"/>
+<circle cx="227.8" cy="50.0" r="3" fill="#1f77b4"/>
+<circle cx="385.6" cy="50.0" r="3" fill="#1f77b4"/>
+<circle cx="582.8" cy="50.0" r="3" fill="#1f77b4"/>
+<circle cx="780.0" cy="50.0" r="3" fill="#1f77b4"/>
+<circle cx="70.0" cy="420.0" r="3" fill="#ff7f0e"/>
+<circle cx="148.9" cy="76.4" r="3" fill="#ff7f0e"/>
+<circle cx="227.8" cy="50.0" r="3" fill="#ff7f0e"/>
+<circle cx="385.6" cy="50.0" r="3" fill="#ff7f0e"/>
+<circle cx="582.8" cy="50.0" r="3" fill="#ff7f0e"/>
+<circle cx="780.0" cy="50.0" r="3" fill="#ff7f0e"/>
+<rect x="80" y="60" width="170" height="45" fill="white" stroke="#ddd"/>
+<line x1="90" y1="75" x2="120" y2="75" stroke="#1f77b4" stroke-width="2.5"/>
+<text x="128" y="79" font-size="12" font-family="sans-serif">Baseline</text>
+<line x1="90" y1="92" x2="120" y2="92" stroke="#ff7f0e" stroke-width="2.5"/>
+<text x="128" y="96" font-size="12" font-family="sans-serif">OAP</text>
+<text x="400.0" y="465" text-anchor="middle" font-size="14" font-family="sans-serif">L</text>
+<text x="18" y="240.0" text-anchor="middle" transform="rotate(-90,18,240.0)" font-size="14" font-family="sans-serif">Recall@10</text>
+</svg>
